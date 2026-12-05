@@ -1,0 +1,1349 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>NoiseLog 戶外噪音記錄</title>
+
+  <!-- iOS PWA 設定 -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="NoiseLog" />
+  <meta name="theme-color" content="#0f172a" id="theme-color-meta" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <link rel="manifest" href="./manifest.json" />
+
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #273549;
+      --border: #334155;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #10b981;
+      --green-dark: #059669;
+      --red: #ef4444;
+      --red-dark: #dc2626;
+      --amber: #f59e0b;
+      --shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      --radius: 16px;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    /* 戶外強光高對比模式 */
+    body.sunlight {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-2: #e2e8f0;
+      --border: #94a3b8;
+      --text: #020617;
+      --text-muted: #334155;
+      --accent: #0284c7;
+      --green: #059669;
+      --green-dark: #047857;
+      --red: #dc2626;
+      --red-dark: #b91c1c;
+      --amber: #d97706;
+      --shadow: 0 4px 14px rgba(15, 23, 42, 0.12);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    input, textarea {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "PingFang HK", "Noto Sans TC", sans-serif;
+      min-height: 100dvh;
+      overscroll-behavior-y: none;
+    }
+
+    .app {
+      max-width: 560px;
+      margin: 0 auto;
+      padding: calc(12px + var(--safe-top)) 16px calc(28px + var(--safe-bottom));
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Top Header */
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .brand-title {
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--green);
+    }
+
+    .status-pill.offline .status-dot {
+      background: var(--amber);
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .icon-btn {
+      background: var(--surface);
+      color: var(--text);
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 11px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* Clock & Meta Card */
+    .card {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      box-shadow: var(--shadow);
+    }
+
+    .clock-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 10px;
+    }
+
+    .clock-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      margin-bottom: 2px;
+    }
+
+    .clock-time {
+      font-family: ui-monospace, "SF Mono", Menlo, Monaco, Consolas, monospace;
+      font-size: 34px;
+      font-weight: 800;
+      line-height: 1.05;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+    }
+
+    .clock-date {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-top: 3px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .meter-box {
+      text-align: right;
+    }
+
+    .meter-time {
+      font-family: ui-monospace, "SF Mono", Menlo, Monaco, Consolas, monospace;
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .meta-controls {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .field-group label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .text-input {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 15px;
+      font-weight: 600;
+      outline: none;
+    }
+
+    .text-input:focus {
+      border-color: var(--accent);
+    }
+
+    .offset-stepper {
+      display: flex;
+      align-items: center;
+      background: var(--bg);
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .step-btn {
+      background: transparent;
+      color: var(--text);
+      border: none;
+      width: 34px;
+      height: 36px;
+      font-size: 18px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .step-btn:active {
+      background: var(--surface-2);
+    }
+
+    .offset-val {
+      min-width: 48px;
+      text-align: center;
+      font-family: ui-monospace, "SF Mono", monospace;
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--accent);
+      cursor: pointer;
+    }
+
+    /* Main Giant Button Area */
+    .recorder-card {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .active-banner {
+      display: none;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(239, 68, 68, 0.14);
+      border: 1.5px solid var(--red);
+      border-radius: 12px;
+      padding: 10px 14px;
+    }
+
+    .active-banner.show {
+      display: flex;
+    }
+
+    .rec-indicator {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--red);
+    }
+
+    .rec-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--red);
+      animation: pulse 1.2s infinite;
+    }
+
+    @keyframes pulse {
+      0% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(0.82); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+
+    .elapsed-time {
+      font-family: ui-monospace, "SF Mono", monospace;
+      font-size: 24px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+    }
+
+    .main-btn {
+      width: 100%;
+      min-height: 112px;
+      border: none;
+      border-radius: 20px;
+      color: #ffffff;
+      font-size: 26px;
+      font-weight: 900;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: transform 0.08s ease, background-color 0.15s ease;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.3);
+    }
+
+    .main-btn:active {
+      transform: scale(0.975);
+    }
+
+    .main-btn.idle {
+      background: linear-gradient(180deg, var(--green), var(--green-dark));
+    }
+
+    .main-btn.recording {
+      background: linear-gradient(180deg, var(--red), var(--red-dark));
+    }
+
+    .main-btn-sub {
+      font-size: 13px;
+      font-weight: 700;
+      opacity: 0.92;
+      font-family: ui-monospace, "SF Mono", monospace;
+    }
+
+    .cancel-rec-btn {
+      display: none;
+      background: transparent;
+      color: var(--text-muted);
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      padding: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .cancel-rec-btn.show {
+      display: block;
+    }
+
+    /* Section Header */
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 4px;
+    }
+
+    .section-title {
+      font-size: 15px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .count-badge {
+      background: var(--surface-2);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .action-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #020617;
+      border: none;
+      border-radius: 11px;
+      padding: 8px 13px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    body.sunlight .btn-primary {
+      color: #ffffff;
+    }
+
+    .btn-danger-ghost {
+      background: transparent;
+      color: var(--red);
+      border: 1.5px solid var(--border);
+      border-radius: 11px;
+      padding: 8px 10px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* Log List */
+    .log-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 32px 16px;
+      color: var(--text-muted);
+      font-size: 14px;
+      font-weight: 600;
+      border: 1.5px dashed var(--border);
+      border-radius: var(--radius);
+    }
+
+    .log-item {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .log-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .log-time-range {
+      font-family: ui-monospace, "SF Mono", monospace;
+      font-size: 15px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .log-duration {
+      font-family: ui-monospace, "SF Mono", monospace;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--text-muted);
+      background: var(--bg);
+      padding: 3px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+
+    .log-meta-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-family: ui-monospace, "SF Mono", monospace;
+    }
+
+    .tags-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .tag-pill {
+      font-size: 12px;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+    }
+
+    /* Tag Colors */
+    .tag-bg      { background: rgba(6, 182, 212, 0.18); color: #22d3ee; border-color: rgba(6, 182, 212, 0.45); }
+    .tag-normal  { background: rgba(16, 185, 129, 0.18); color: #34d399; border-color: rgba(16, 185, 129, 0.45); }
+    .tag-traffic { background: rgba(245, 158, 11, 0.18); color: #fbbf24; border-color: rgba(245, 158, 11, 0.45); }
+    .tag-const   { background: rgba(249, 115, 22, 0.18); color: #fb923c; border-color: rgba(249, 115, 22, 0.45); }
+    .tag-air     { background: rgba(168, 85, 247, 0.18); color: #c084fc; border-color: rgba(168, 85, 247, 0.45); }
+    .tag-wind    { background: rgba(56, 189, 248, 0.18); color: #7dd3fc; border-color: rgba(56, 189, 248, 0.45); }
+    .tag-voice   { background: rgba(236, 72, 153, 0.18); color: #f472b6; border-color: rgba(236, 72, 153, 0.45); }
+    .tag-spike   { background: rgba(239, 68, 68, 0.18); color: #f87171; border-color: rgba(239, 68, 68, 0.45); }
+
+    body.sunlight .tag-bg      { background: #cffafe; color: #0e7490; border-color: #06b6d4; }
+    body.sunlight .tag-normal  { background: #d1fae5; color: #047857; border-color: #10b981; }
+    body.sunlight .tag-traffic { background: #fef3c7; color: #b45309; border-color: #f59e0b; }
+    body.sunlight .tag-const   { background: #ffedd5; color: #c2410c; border-color: #f97316; }
+    body.sunlight .tag-air     { background: #f3e8ff; color: #7e22ce; border-color: #a855f7; }
+    body.sunlight .tag-wind    { background: #e0f2fe; color: #0369a1; border-color: #0284c7; }
+    body.sunlight .tag-voice   { background: #fce7f3; color: #be185d; border-color: #ec4899; }
+    body.sunlight .tag-spike   { background: #fee2e2; color: #b91c1c; border-color: #ef4444; }
+
+    .log-note {
+      font-size: 14px;
+      line-height: 1.45;
+      color: var(--text);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .log-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 12px;
+      padding-top: 6px;
+      border-top: 1px solid var(--border);
+    }
+
+    .mini-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 2px 4px;
+    }
+
+    .mini-btn.delete {
+      color: var(--red);
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.75);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 100;
+      padding: 12px;
+      padding-bottom: calc(12px + var(--safe-bottom));
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-sheet {
+      width: 100%;
+      max-width: 540px;
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 20px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      max-height: 90dvh;
+      overflow-y: auto;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+    }
+
+    .modal-title {
+      font-size: 18px;
+      font-weight: 800;
+      margin: 0;
+    }
+
+    .modal-summary {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-family: ui-monospace, "SF Mono", monospace;
+      font-size: 13px;
+      font-weight: 700;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .tag-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .tag-choice {
+      padding: 9px 13px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      border: 2px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      transition: transform 0.08s ease;
+    }
+
+    .tag-choice:active {
+      transform: scale(0.95);
+    }
+
+    .tag-choice.selected {
+      border-color: var(--accent);
+      background: var(--accent);
+      color: #020617;
+    }
+
+    body.sunlight .tag-choice.selected {
+      color: #ffffff;
+    }
+
+    .note-textarea {
+      width: 100%;
+      min-height: 86px;
+      background: var(--bg);
+      color: var(--text);
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 16px;
+      font-family: inherit;
+      resize: vertical;
+      outline: none;
+    }
+
+    .note-textarea:focus {
+      border-color: var(--accent);
+    }
+
+    .modal-footer {
+      display: grid;
+      grid-template-columns: 1fr 2fr;
+      gap: 10px;
+    }
+
+    .btn-secondary {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .btn-save {
+      background: var(--green);
+      color: #ffffff;
+      border: none;
+      border-radius: 14px;
+      padding: 14px;
+      font-size: 16px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      top: calc(16px + var(--safe-top));
+      left: 50%;
+      transform: translateX(-50%) translateY(-80px);
+      background: var(--text);
+      color: var(--bg);
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 800;
+      z-index: 200;
+      transition: transform 0.25s ease;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    .toast.show {
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <div class="toast" id="toast">已儲存</div>
+
+  <div class="app">
+    <!-- Header -->
+    <header class="header">
+      <div class="brand">
+        <span class="brand-title">NoiseLog</span>
+        <span class="status-pill" id="statusPill" title="離線快取狀態">
+          <span class="status-dot"></span>
+          <span id="statusText">檢查中</span>
+        </span>
+      </div>
+      <div class="header-actions">
+        <button class="icon-btn" id="themeBtn" type="button">☀️ 強光模式</button>
+      </div>
+    </header>
+
+    <!-- Clock & Settings -->
+    <section class="card">
+      <div class="clock-row">
+        <div>
+          <div class="clock-label">手機時間 (Phone)</div>
+          <div class="clock-time" id="phoneClock">--:--:--</div>
+          <div class="clock-date" id="phoneDate">----/--/--</div>
+        </div>
+        <div class="meter-box">
+          <div class="clock-label">儀器校正時間</div>
+          <div class="meter-time" id="meterClock">--:--:--</div>
+          <div class="clock-date" id="offsetLabel">偏差 0s</div>
+        </div>
+      </div>
+
+      <div class="meta-controls">
+        <div class="field-group">
+          <label for="siteInput">地點 / 場次名稱（匯出檔名用）</label>
+          <input type="text" id="siteInput" class="text-input" placeholder="例：SiteA_戶外量度" />
+        </div>
+        <div class="field-group">
+          <label>儀器秒差 (Meter - Phone)</label>
+          <div class="offset-stepper">
+            <button class="step-btn" id="offsetMinus" type="button">−</button>
+            <div class="offset-val" id="offsetVal" title="點擊輸入秒差">0s</div>
+            <button class="step-btn" id="offsetPlus" type="button">+</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Giant Recorder Control -->
+    <section class="card recorder-card">
+      <div class="active-banner" id="activeBanner">
+        <div class="rec-indicator">
+          <span class="rec-dot"></span>
+          <span id="recStartLabel">開始：--:--:--</span>
+        </div>
+        <div class="elapsed-time" id="elapsedTime">00:00:00</div>
+      </div>
+
+      <button class="main-btn idle" id="mainBtn" type="button">
+        <span id="mainBtnTitle">▶ 開始記錄</span>
+        <span class="main-btn-sub" id="mainBtnSub">按一下鎖定開始時間</span>
+      </button>
+
+      <button class="cancel-rec-btn" id="cancelRecBtn" type="button">取消今次計時（不儲存）</button>
+    </section>
+
+    <!-- History Header -->
+    <div class="section-header">
+      <div class="section-title">
+        <span>已記錄段落</span>
+        <span class="count-badge" id="logCount">0</span>
+      </div>
+      <div class="action-row">
+        <button class="btn-danger-ghost" id="clearAllBtn" type="button">清除</button>
+        <button class="btn-primary" id="exportBtn" type="button">匯出 CSV</button>
+      </div>
+    </div>
+
+    <!-- History List -->
+    <section class="log-list" id="logList">
+      <div class="empty-state">尚未有記錄<br />撳上面綠色大掣即可開始記錄第一段時間</div>
+    </section>
+  </div>
+
+  <!-- Note & Tag Modal -->
+  <div class="modal-backdrop" id="noteModal">
+    <div class="modal-sheet">
+      <h2 class="modal-title" id="modalTitle">為呢段時間加上標籤與筆記</h2>
+      <div class="modal-summary">
+        <span id="modalRange">--:--:-- → --:--:--</span>
+        <span id="modalDur">0s</span>
+      </div>
+
+      <div>
+        <div class="clock-label" style="margin-bottom: 8px;">常用標籤（可複選）</div>
+        <div class="tag-grid" id="tagGrid"></div>
+      </div>
+
+      <div class="field-group">
+        <label for="noteInput">文字筆記（選填）</label>
+        <textarea id="noteInput" class="note-textarea" placeholder="例：冷氣主機啟動、巴士經過、風速較大..."></textarea>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn-secondary" id="modalCancelBtn" type="button">放棄</button>
+        <button class="btn-save" id="modalSaveBtn" type="button">儲存記錄</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      // 常用標籤（首項為「背景噪音」）
+      const PRESET_TAGS = [
+        { name: '背景噪音', cls: 'tag-bg' },
+        { name: '正常量度', cls: 'tag-normal' },
+        { name: '車輛經過', cls: 'tag-traffic' },
+        { name: '地盤雜聲', cls: 'tag-const' },
+        { name: '飛機 / 直升機', cls: 'tag-air' },
+        { name: '風聲干擾', cls: 'tag-wind' },
+        { name: '人聲 / 廣播', cls: 'tag-voice' },
+        { name: '異常突發', cls: 'tag-spike' }
+      ];
+
+      const STORAGE_KEYS = {
+        LOGS: 'noiselog_records_v1',
+        ACTIVE: 'noiselog_active_v1',
+        OFFSET: 'noiselog_offset_v1',
+        SITE: 'noiselog_site_v1',
+        THEME: 'noiselog_theme_v1'
+      };
+
+      // State
+      let logs = loadJSON(STORAGE_KEYS.LOGS, []);
+      let activeSession = loadJSON(STORAGE_KEYS.ACTIVE, null);
+      let offsetSec = Number(localStorage.getItem(STORAGE_KEYS.OFFSET) || 0);
+      let siteName = localStorage.getItem(STORAGE_KEYS.SITE) || '';
+      let isSunlight = localStorage.getItem(STORAGE_KEYS.THEME) === 'sunlight';
+
+      // Modal pending state
+      let pendingDraft = null; // { startMs, endMs, editId: null | string }
+      let selectedTags = new Set();
+
+      // Elements
+      const el = {
+        statusPill: document.getElementById('statusPill'),
+        statusText: document.getElementById('statusText'),
+        themeBtn: document.getElementById('themeBtn'),
+        themeMeta: document.getElementById('theme-color-meta'),
+        phoneClock: document.getElementById('phoneClock'),
+        phoneDate: document.getElementById('phoneDate'),
+        meterClock: document.getElementById('meterClock'),
+        offsetLabel: document.getElementById('offsetLabel'),
+        siteInput: document.getElementById('siteInput'),
+        offsetMinus: document.getElementById('offsetMinus'),
+        offsetPlus: document.getElementById('offsetPlus'),
+        offsetVal: document.getElementById('offsetVal'),
+        activeBanner: document.getElementById('activeBanner'),
+        recStartLabel: document.getElementById('recStartLabel'),
+        elapsedTime: document.getElementById('elapsedTime'),
+        mainBtn: document.getElementById('mainBtn'),
+        mainBtnTitle: document.getElementById('mainBtnTitle'),
+        mainBtnSub: document.getElementById('mainBtnSub'),
+        cancelRecBtn: document.getElementById('cancelRecBtn'),
+        logCount: document.getElementById('logCount'),
+        logList: document.getElementById('logList'),
+        exportBtn: document.getElementById('exportBtn'),
+        clearAllBtn: document.getElementById('clearAllBtn'),
+        noteModal: document.getElementById('noteModal'),
+        modalTitle: document.getElementById('modalTitle'),
+        modalRange: document.getElementById('modalRange'),
+        modalDur: document.getElementById('modalDur'),
+        tagGrid: document.getElementById('tagGrid'),
+        noteInput: document.getElementById('noteInput'),
+        modalCancelBtn: document.getElementById('modalCancelBtn'),
+        modalSaveBtn: document.getElementById('modalSaveBtn'),
+        toast: document.getElementById('toast')
+      };
+
+      // Helpers
+      function loadJSON(key, fallback) {
+        try {
+          const raw = localStorage.getItem(key);
+          return raw ? JSON.parse(raw) : fallback;
+        } catch {
+          return fallback;
+        }
+      }
+
+      function pad(n) {
+        return String(n).padStart(2, '0');
+      }
+
+      function formatDate(ms) {
+        const d = new Date(ms);
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+      }
+
+      function formatTime(ms) {
+        const d = new Date(ms);
+        return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+      }
+
+      function formatDateTime(ms) {
+        return `${formatDate(ms)} ${formatTime(ms)}`;
+      }
+
+      function formatDuration(sec) {
+        const s = Math.max(0, Math.round(sec));
+        const h = Math.floor(s / 3600);
+        const m = Math.floor((s % 3600) / 60);
+        const rem = s % 60;
+        return `${pad(h)}:${pad(m)}:${pad(rem)}`;
+      }
+
+      function formatShortDuration(sec) {
+        const s = Math.max(0, Math.round(sec));
+        if (s < 60) return `${s}s`;
+        const m = Math.floor(s / 60);
+        const rem = s % 60;
+        if (m < 60) return `${m}m ${rem}s`;
+        const h = Math.floor(m / 60);
+        return `${h}h ${m % 60}m ${rem}s`;
+      }
+
+      function getTagClass(tagName) {
+        const found = PRESET_TAGS.find(t => t.name === tagName);
+        return found ? found.cls : 'tag-wind';
+      }
+
+      let toastTimer = null;
+      function showToast(msg) {
+        el.toast.textContent = msg;
+        el.toast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.toast.classList.remove('show'), 2200);
+      }
+
+      function applyTheme() {
+        document.body.classList.toggle('sunlight', isSunlight);
+        el.themeBtn.textContent = isSunlight ? '🌙 深色模式' : '☀️ 強光模式';
+        el.themeMeta.setAttribute('content', isSunlight ? '#f8fafc' : '#0f172a');
+        localStorage.setItem(STORAGE_KEYS.THEME, isSunlight ? 'sunlight' : 'dark');
+      }
+
+      function renderOffset() {
+        const sign = offsetSec > 0 ? '+' : '';
+        el.offsetVal.textContent = `${sign}${offsetSec}s`;
+        el.offsetLabel.textContent = offsetSec === 0 ? '偏差 0s' : `偏差 ${sign}${offsetSec}s`;
+        localStorage.setItem(STORAGE_KEYS.OFFSET, String(offsetSec));
+      }
+
+      function updateClocks() {
+        const now = Date.now();
+        el.phoneClock.textContent = formatTime(now);
+        el.phoneDate.textContent = formatDate(now);
+        el.meterClock.textContent = formatTime(now + offsetSec * 1000);
+
+        if (activeSession) {
+          const elapsed = (now - activeSession.startMs) / 1000;
+          el.elapsedTime.textContent = formatDuration(elapsed);
+        }
+      }
+
+      function renderRecorderState() {
+        if (activeSession) {
+          el.activeBanner.classList.add('show');
+          el.recStartLabel.textContent = `開始：${formatTime(activeSession.startMs)}`;
+          el.mainBtn.classList.remove('idle');
+          el.mainBtn.classList.add('recording');
+          el.mainBtnTitle.textContent = '■ 結束並筆記';
+          el.mainBtnSub.textContent = '按一下記錄結束時間';
+          el.cancelRecBtn.classList.add('show');
+        } else {
+          el.activeBanner.classList.remove('show');
+          el.mainBtn.classList.remove('recording');
+          el.mainBtn.classList.add('idle');
+          el.mainBtnTitle.textContent = '▶ 開始記錄';
+          el.mainBtnSub.textContent = '按一下鎖定開始時間';
+          el.cancelRecBtn.classList.remove('show');
+        }
+        updateClocks();
+      }
+
+      function renderLogs() {
+        el.logCount.textContent = String(logs.length);
+        if (logs.length === 0) {
+          el.logList.innerHTML = '<div class="empty-state">尚未有記錄<br />撳上面綠色大掣即可開始記錄第一段時間</div>';
+          return;
+        }
+
+        el.logList.innerHTML = logs.map((item) => {
+          const tagsHtml = (item.tags || []).map(t =>
+            `<span class="tag-pill ${getTagClass(t)}">${escapeHtml(t)}</span>`
+          ).join('');
+
+          const offsetInfo = item.offsetSec
+            ? `儀器：${formatTime(item.startMs + item.offsetSec * 1000)} → ${formatTime(item.endMs + item.offsetSec * 1000)} (${item.offsetSec > 0 ? '+' : ''}${item.offsetSec}s)`
+            : `${formatDate(item.startMs)}`;
+
+          return `
+            <article class="log-item" data-id="${item.id}">
+              <div class="log-top">
+                <div class="log-time-range">${formatTime(item.startMs)} → ${formatTime(item.endMs)}</div>
+                <div class="log-duration">${formatShortDuration(item.durationSec)}</div>
+              </div>
+              <div class="log-meta-sub">${escapeHtml(offsetInfo)}</div>
+              ${tagsHtml ? `<div class="tags-wrap">${tagsHtml}</div>` : ''}
+              ${item.note ? `<div class="log-note">${escapeHtml(item.note)}</div>` : ''}
+              <div class="log-actions">
+                <button class="mini-btn edit-btn" data-id="${item.id}" type="button">編輯筆記</button>
+                <button class="mini-btn delete del-btn" data-id="${item.id}" type="button">刪除</button>
+              </div>
+            </article>
+          `;
+        }).join('');
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function renderTagChoices() {
+        el.tagGrid.innerHTML = PRESET_TAGS.map(t => {
+          const sel = selectedTags.has(t.name) ? 'selected' : '';
+          return `<button type="button" class="tag-choice ${sel}" data-tag="${escapeHtml(t.name)}">${escapeHtml(t.name)}</button>`;
+        }).join('');
+      }
+
+      function openNoteModal(draft) {
+        pendingDraft = draft;
+        selectedTags = new Set(draft.tags || []);
+        el.modalTitle.textContent = draft.editId ? '編輯段落筆記' : '為呢段時間加上標籤與筆記';
+        el.modalRange.textContent = `${formatTime(draft.startMs)} → ${formatTime(draft.endMs)}`;
+        const durSec = Math.max(0, Math.round((draft.endMs - draft.startMs) / 1000));
+        el.modalDur.textContent = formatShortDuration(durSec);
+        el.noteInput.value = draft.note || '';
+        el.modalCancelBtn.textContent = draft.editId ? '取消' : '放棄記錄';
+        renderTagChoices();
+        el.noteModal.classList.add('open');
+      }
+
+      function closeNoteModal() {
+        el.noteModal.classList.remove('open');
+        pendingDraft = null;
+      }
+
+      function saveLogs() {
+        localStorage.setItem(STORAGE_KEYS.LOGS, JSON.stringify(logs));
+        renderLogs();
+      }
+
+      // Main Start/Stop Click
+      el.mainBtn.addEventListener('click', () => {
+        const now = Date.now();
+        if (!activeSession) {
+          activeSession = { startMs: now };
+          localStorage.setItem(STORAGE_KEYS.ACTIVE, JSON.stringify(activeSession));
+          renderRecorderState();
+          showToast(`已開始記錄 (${formatTime(now)})`);
+        } else {
+          const startMs = activeSession.startMs;
+          activeSession = null;
+          localStorage.removeItem(STORAGE_KEYS.ACTIVE);
+          renderRecorderState();
+          openNoteModal({
+            startMs,
+            endMs: now,
+            offsetSec,
+            tags: [],
+            note: '',
+            editId: null
+          });
+        }
+      });
+
+      el.cancelRecBtn.addEventListener('click', () => {
+        if (confirm('確定要取消而家進行緊嘅計時？')) {
+          activeSession = null;
+          localStorage.removeItem(STORAGE_KEYS.ACTIVE);
+          renderRecorderState();
+          showToast('已取消計時');
+        }
+      });
+
+      // Tag Selection
+      el.tagGrid.addEventListener('click', (e) => {
+        const btn = e.target.closest('.tag-choice');
+        if (!btn) return;
+        const tag = btn.dataset.tag;
+        if (selectedTags.has(tag)) {
+          selectedTags.delete(tag);
+        } else {
+          selectedTags.add(tag);
+        }
+        renderTagChoices();
+      });
+
+      // Modal Buttons
+      el.modalCancelBtn.addEventListener('click', () => {
+        if (pendingDraft && !pendingDraft.editId) {
+          if (!confirm('放棄儲存呢段時間記錄？')) return;
+        }
+        closeNoteModal();
+      });
+
+      el.modalSaveBtn.addEventListener('click', () => {
+        if (!pendingDraft) return;
+        const noteText = el.noteInput.value.trim();
+        const tagsArr = Array.from(selectedTags);
+
+        if (pendingDraft.editId) {
+          const idx = logs.findIndex(item => item.id === pendingDraft.editId);
+          if (idx !== -1) {
+            logs[idx].tags = tagsArr;
+            logs[idx].note = noteText;
+          }
+          showToast('已更新記錄');
+        } else {
+          const durSec = Math.max(0, Math.round((pendingDraft.endMs - pendingDraft.startMs) / 1000));
+          logs.unshift({
+            id: String(Date.now()) + '-' + Math.random().toString(36).slice(2, 6),
+            site: siteName.trim(),
+            startMs: pendingDraft.startMs,
+            endMs: pendingDraft.endMs,
+            offsetSec: pendingDraft.offsetSec,
+            durationSec: durSec,
+            tags: tagsArr,
+            note: noteText
+          });
+          showToast('已儲存記錄');
+        }
+
+        saveLogs();
+        closeNoteModal();
+      });
+
+      // Log List Edit / Delete
+      el.logList.addEventListener('click', (e) => {
+        const editBtn = e.target.closest('.edit-btn');
+        if (editBtn) {
+          const target = logs.find(item => item.id === editBtn.dataset.id);
+          if (target) {
+            openNoteModal({
+              startMs: target.startMs,
+              endMs: target.endMs,
+              offsetSec: target.offsetSec,
+              tags: target.tags || [],
+              note: target.note || '',
+              editId: target.id
+            });
+          }
+          return;
+        }
+
+        const delBtn = e.target.closest('.del-btn');
+        if (delBtn) {
+          if (confirm('確定要刪除呢一條記錄？')) {
+            logs = logs.filter(item => item.id !== delBtn.dataset.id);
+            saveLogs();
+            showToast('已刪除記錄');
+          }
+        }
+      });
+
+      // Site & Offset Controls
+      el.siteInput.value = siteName;
+      el.siteInput.addEventListener('input', () => {
+        siteName = el.siteInput.value;
+        localStorage.setItem(STORAGE_KEYS.SITE, siteName);
+      });
+
+      el.offsetMinus.addEventListener('click', () => {
+        offsetSec -= 1;
+        renderOffset();
+        updateClocks();
+      });
+
+      el.offsetPlus.addEventListener('click', () => {
+        offsetSec += 1;
+        renderOffset();
+        updateClocks();
+      });
+
+      el.offsetVal.addEventListener('click', () => {
+        const input = prompt('輸入儀器秒差（Meter 時間減 Phone 時間，例如輸入 3 或 -5）：', String(offsetSec));
+        if (input !== null && input.trim() !== '' && !isNaN(Number(input))) {
+          offsetSec = Math.round(Number(input));
+          renderOffset();
+          updateClocks();
+        }
+      });
+
+      // Theme Toggle
+      el.themeBtn.addEventListener('click', () => {
+        isSunlight = !isSunlight;
+        applyTheme();
+      });
+
+      // Clear All
+      el.clearAllBtn.addEventListener('click', () => {
+        if (logs.length === 0) return;
+        if (confirm(`確定要清除全部 ${logs.length} 條記錄？建議先匯出 CSV。`)) {
+          logs = [];
+          saveLogs();
+          showToast('已清除全部記錄');
+        }
+      });
+
+      // Export CSV (UTF-8 BOM + iOS Share Sheet support)
+      function csvEscape(val) {
+        const str = String(val ?? '');
+        if (/[",\n\r]/.test(str)) {
+          return `"${str.replace(/"/g, '""')}"`;
+        }
+        return str;
+      }
+
+      el.exportBtn.addEventListener('click', async () => {
+        if (logs.length === 0) {
+          showToast('目前未有記錄可以匯出');
+          return;
+        }
+
+        // Chronological order (oldest first) for easier data logging alignment
+        const sorted = [...logs].reverse();
+        const header = [
+          'Index',
+          'Site_Session',
+          'Start_Time_Phone',
+          'End_Time_Phone',
+          'Start_Time_Meter',
+          'End_Time_Meter',
+          'Offset_Sec',
+          'Duration_Sec',
+          'Tags',
+          'Note'
+        ];
+
+        const rows = sorted.map((item, idx) => {
+          const off = item.offsetSec || 0;
+          return [
+            idx + 1,
+            item.site || siteName.trim(),
+            formatDateTime(item.startMs),
+            formatDateTime(item.endMs),
+            formatDateTime(item.startMs + off * 1000),
+            formatDateTime(item.endMs + off * 1000),
+            off,
+            item.durationSec,
+            (item.tags || []).join('; '),
+            item.note || ''
+          ].map(csvEscape).join(',');
+        });
+
+        const csvContent = '\uFEFF' + [header.join(','), ...rows].join('\r\n');
+        const safeSite = (siteName.trim() || 'NoiseLog').replace(/[^a-zA-Z0-9\u4e00-\u9fff_-]/g, '_');
+        const now = new Date();
+        const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}`;
+        const fileName = `${safeSite}_${stamp}.csv`;
+
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const file = new File([blob], fileName, { type: 'text/csv' });
+
+        // 優先使用 iOS 原生分享選單 (AirDrop / 儲存到檔案 / WhatsApp)
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          try {
+            await navigator.share({
+              title: fileName,
+              files: [file]
+            });
+            showToast('已開啟分享選單');
+            return;
+          } catch (err) {
+            if (err && err.name === 'AbortError') return;
+          }
+        }
+
+        // 後備下載方式
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast(`已下載 ${fileName}`);
+      });
+
+      // Network & Service Worker Status
+      function updateNetworkBadge(swReady) {
+        if (!navigator.onLine) {
+          el.statusPill.classList.add('offline');
+          el.statusText.textContent = '離線運作中';
+        } else if (swReady) {
+          el.statusPill.classList.remove('offline');
+          el.statusText.textContent = '離線就緒';
+        } else {
+          el.statusPill.classList.remove('offline');
+          el.statusText.textContent = '已連線';
+        }
+      }
+
+      let isSwReady = false;
+      window.addEventListener('online', () => updateNetworkBadge(isSwReady));
+      window.addEventListener('offline', () => updateNetworkBadge(isSwReady));
+
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js', { scope: './' })
+            .then(() => navigator.serviceWorker.ready)
+            .then(() => {
+              isSwReady = true;
+              updateNetworkBadge(true);
+            })
+            .catch(() => {
+              updateNetworkBadge(false);
+            });
+        });
+      } else {
+        updateNetworkBadge(false);
+      }
+
+      // Init
+      applyTheme();
+      renderOffset();
+      renderRecorderState();
+      renderLogs();
+      setInterval(updateClocks, 250);
+    })();
+  </script>
+</body>
+</html>
